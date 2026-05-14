@@ -34,6 +34,7 @@ EXTENSIONS: list[str] = [
     "diggingservice",
     "buildingservice",
     "copyrole",
+    "copycategory",
 ]
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
