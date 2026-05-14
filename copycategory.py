@@ -199,7 +199,7 @@ class _TargetCategorySelect(discord.ui.ChannelSelect):
 
 class _ExecuteButton(discord.ui.Button):
     def __init__(self, panel: CopyCategoryView) -> None:
-        super__(
+        super().__init__(
             label="Execute",
             style=discord.ButtonStyle.success,
             row=4,
