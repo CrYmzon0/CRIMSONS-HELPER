@@ -1,6 +1,6 @@
 """
 Welcome message configuration: !welcome <channel> and !welcome test.
-Persists to welcome_config.json in the same directory.
+Join role: !joinrole, !joinrole <role> (repeat same role to clear). Persists to welcome_config.json.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ CONFIG_PATH: Final[Path] = Path(__file__).resolve().parent / "welcome_config.jso
 
 DEFAULTS: dict[str, Any] = {
     "channel_id": None,
+    "join_role_id": None,
 }
 
 ALLOWED_CFG_KEYS: Final[frozenset[str]] = frozenset(DEFAULTS)
@@ -84,6 +85,14 @@ def _welcome_embed_for(member: discord.Member) -> discord.Embed:
         icon_url=(member.guild.icon.url if member.guild.icon else discord.utils.MISSING),
     )
     return embed
+
+
+def _get_join_role(guild: discord.Guild, cfg: dict[str, Any]) -> Optional[discord.Role]:
+    rid = cfg.get("join_role_id")
+    if not rid:
+        return None
+    r = guild.get_role(int(rid))
+    return r
 
 
 def _get_welcome_channel(guild: discord.Guild, cfg: dict[str, Any]) -> Optional[discord.TextChannel]:
@@ -175,9 +184,114 @@ class WelcomeCog(commands.Cog):
         )
         await ctx.send(embed=embed)
 
+    @commands.command(name="joinrole")
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    @commands.bot_has_permissions(send_messages=True, embed_links=True)
+    async def joinrole_cmd(self, ctx: commands.Context, role: Optional[discord.Role] = None) -> None:
+        assert ctx.guild is not None
+        cfg = merged_guild_cfg(ctx.guild.id)
+        cur_id = cfg.get("join_role_id")
+
+        if role is None:
+            if not cur_id:
+                embed = discord.Embed(
+                    title="𝘑𝘰𝘪𝘯 𝘳𝘰𝘭𝘦",
+                    description=(
+                        f"No join role is set. Use `{ctx.prefix}joinrole @Role` or a role ID "
+                        f"to assign that role automatically when someone joins."
+                    ),
+                    color=0x5865F2,
+                )
+                await ctx.send(embed=embed)
+                return
+            existing = ctx.guild.get_role(int(cur_id))
+            if existing is not None:
+                embed = discord.Embed(
+                    title="𝘑𝘰𝘪𝘯 𝘳𝘰𝘭𝘦",
+                    description=f"Current join role: {existing.mention} (`{existing.id}`).",
+                    color=0x5865F2,
+                )
+            else:
+                embed = discord.Embed(
+                    title="𝘑𝘰𝘪𝘯 𝘳𝘰𝘭𝘦",
+                    description=(
+                        f"A join role is stored (`{cur_id}`) but that role no longer exists. "
+                        f"Set a new one with `{ctx.prefix}joinrole @Role`."
+                    ),
+                    color=0xED4245,
+                )
+            await ctx.send(embed=embed)
+            return
+
+        if cur_id is not None and int(cur_id) == role.id:
+            update_guild_cfg(ctx.guild.id, join_role_id=None)
+            embed = discord.Embed(
+                title="𝘙𝘦𝘮𝘰𝘷𝘦𝘥",
+                description=f"Join role cleared (was **{role.name}**).",
+                color=0x57F287,
+            )
+            await ctx.send(embed=embed)
+            return
+
+        me = ctx.guild.me
+        if me is None:
+            return
+        if not me.guild_permissions.manage_roles:
+            embed = discord.Embed(
+                title="𝘉𝘰𝘵 𝘮𝘪𝘴𝘴𝘪𝘯𝘨 𝘱𝘦𝘳𝘮𝘪𝘴𝘴𝘪𝘰𝘯𝘴",
+                description="I need **Manage Roles** so I can assign the join role when members join.",
+                color=0xED4245,
+            )
+            await ctx.send(embed=embed)
+            return
+        if me.top_role <= role:
+            embed = discord.Embed(
+                title="𝘙𝘰𝘭𝘦 𝘩𝘪𝘦𝘳𝘢𝘳𝘤𝘩𝘺",
+                description=(
+                    f"I cannot assign {role.mention}: my highest role must be **above** that role "
+                    f"in Server Settings → Roles."
+                ),
+                color=0xED4245,
+            )
+            await ctx.send(embed=embed)
+            return
+
+        update_guild_cfg(ctx.guild.id, join_role_id=role.id)
+        embed = discord.Embed(
+            title="𝘚𝘢𝘷𝘦𝘥",
+            description=(
+                f"Join role set to {role.mention}. "
+                f"Run `{ctx.prefix}joinrole` with the **same** role again to remove it."
+            ),
+            color=0x57F287,
+        )
+        await ctx.send(embed=embed)
+
+    async def _apply_join_role(self, member: discord.Member, cfg: dict[str, Any]) -> None:
+        role = _get_join_role(member.guild, cfg)
+        if role is None:
+            return
+        if member.bot:
+            return
+        if role in member.roles:
+            return
+        me = member.guild.me
+        if me is None or not me.guild_permissions.manage_roles:
+            LOG.warning("Cannot apply join role: bot missing Manage Roles in guild %s", member.guild.id)
+            return
+        if me.top_role <= role:
+            LOG.warning("Join role %s is above bot role in guild %s", role.id, member.guild.id)
+            return
+        try:
+            await member.add_roles(role, reason="Join role (automatic)")
+        except discord.HTTPException:
+            LOG.exception("Failed to add join role %s to member %s", role.id, member.id)
+
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member) -> None:
         cfg = merged_guild_cfg(member.guild.id)
+        await self._apply_join_role(member, cfg)
         channel = _get_welcome_channel(member.guild, cfg)
         if channel is None:
             return
