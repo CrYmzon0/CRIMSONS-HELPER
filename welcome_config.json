@@ -1,0 +1,9 @@
+{
+  "1503073547415851039": {
+    "channel_id": 1503093290034008134,
+    "title": "Welcome {user.mention}",
+    "description": "Glad you are here, {user.mention}! You are member **#{member.count}**.",
+    "footer": "{guild.icon} {guild.name} we are now {member.count} members",
+    "thumbnail": "user"
+  }
+}

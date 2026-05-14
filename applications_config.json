@@ -1,0 +1,47 @@
+{
+  "1503073547415851039": {
+    "post_channel_id": 1503093683015123024,
+    "answers_channel_id": 1503476732328542228,
+    "public_message_id": 1503489752228302918,
+    "staff_review_role_ids": [
+      1503109849465229492,
+      1503109813750599690,
+      1503101538758033598,
+      1503101199258353735,
+      1503101105381310685
+    ],
+    "pending_reviews": [],
+    "jobs": [
+      {
+        "kind": "helper",
+        "role_id": 1503480002723975288,
+        "questions": [
+          "How old are you?",
+          "What is your timezone?",
+          "How active are you daily?",
+          "Do you have previous staff experience?\nIf yes explain your roles and the servers.",
+          "Why do you want to become a Server Helper?",
+          "How would you deal with toxic members?",
+          "Why should we choose you?",
+          "Anything else we should know?"
+        ]
+      },
+      {
+        "kind": "builder",
+        "role_id": 1503486276043804742,
+        "questions": [
+          "How old are you?",
+          "What is your Minecraft username?",
+          "How long have you been building?",
+          "What building style are you best at?",
+          "Can you show previous builds/screenshots?",
+          "Can you work well in a team?",
+          "How active are you weekly?",
+          "Why do you want to become a Builder?",
+          "You should be able to build every build we offer in the server from mind or fast with a schematic.\nDo you think you can do that?",
+          "Anything else we should know"
+        ]
+      }
+    ]
+  }
+}
